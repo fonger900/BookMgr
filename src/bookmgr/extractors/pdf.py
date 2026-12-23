@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-import fitz  # PyMuPDF
+import pymupdf
 from bookmgr.models import ExtractedMetadata
 
 
@@ -14,7 +14,7 @@ def extract_pdf(path: Path) -> ExtractedMetadata:
     cover_bytes: bytes | None = None
 
     try:
-        with fitz.open(path) as doc:
+        with pymupdf.open(path) as doc:
             page_count = doc.page_count
             meta = doc.metadata or {}
             title = (meta.get("title") or "").strip()
@@ -31,7 +31,7 @@ def extract_pdf(path: Path) -> ExtractedMetadata:
             if page_count > 0:
                 page = doc.load_page(0)
                 zoom = 360 / max(page.rect.width, 1)
-                pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
                 cover_bytes = pix.tobytes("png")
     except Exception:
         pass

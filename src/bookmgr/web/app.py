@@ -383,3 +383,11 @@ def create_app(svc: LibraryService) -> FastAPI:
             tmp_path.unlink(missing_ok=True)
 
     return app
+
+def create_default_app() -> FastAPI:
+    from bookmgr.config import Config
+
+    cfg = Config.load()
+    svc = LibraryService(cfg)
+    svc.ensure_initialized()
+    return create_app(svc)

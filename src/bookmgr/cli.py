@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from pathlib import Path
-from typing import Optional
 
 import typer
 import uvicorn
@@ -24,7 +24,7 @@ def _service(library: Path | None = None) -> LibraryService:
 
 
 @app.command()
-def init(path: Optional[Path] = typer.Argument(None, help="Library directory path")) -> None:
+def init(path: Path | None = typer.Argument(None, help="Library directory path")) -> None:
     """Initialize a new ebook library."""
     svc = _service(path)
     svc.init_library()
@@ -36,8 +36,8 @@ def add(
     paths: list[Path] = typer.Argument(..., help="EPUB/PDF files or directories to import"),
     move: bool = typer.Option(False, "--move", help="Move files instead of copying"),
     tag: list[str] = typer.Option([], "--tag", "-t", help="Apply tags on import"),
-    book_id: Optional[str] = typer.Option(None, "--book-id", help="Attach format to existing book"),
-    library: Optional[Path] = typer.Option(None, "--library", "-l"),
+    book_id: str | None = typer.Option(None, "--book-id", help="Attach format to existing book"),
+    library: Path | None = typer.Option(None, "--library", "-l"),
 ) -> None:
     """Import EPUB/PDF files into the library."""
     svc = _service(library)
@@ -58,7 +58,7 @@ def add(
                 added += 1
             else:
                 dupes += 1
-        except Exception as e:
+        except (OSError, ValueError, KeyError, sqlite3.Error) as e:
             errors += 1
             console.print(f"[red]Failed {f.name}:[/red] {e}")
 
@@ -67,12 +67,12 @@ def add(
 
 @app.command("list")
 def list_books(
-    author: Optional[str] = typer.Option(None, "--author", "-a"),
-    tag: Optional[str] = typer.Option(None, "--tag", "-t"),
-    fmt: Optional[str] = typer.Option(None, "--format", "-f"),
-    status: Optional[ReadStatus] = typer.Option(None, "--status", "-s"),
+    author: str | None = typer.Option(None, "--author", "-a"),
+    tag: str | None = typer.Option(None, "--tag", "-t"),
+    fmt: str | None = typer.Option(None, "--format", "-f"),
+    status: ReadStatus | None = typer.Option(None, "--status", "-s"),
     as_json: bool = typer.Option(False, "--json", help="Output JSON"),
-    library: Optional[Path] = typer.Option(None, "--library", "-l"),
+    library: Path | None = typer.Option(None, "--library", "-l"),
 ) -> None:
     """List books in the library."""
     svc = _service(library)
@@ -105,7 +105,7 @@ def list_books(
 def search(
     query: str = typer.Argument(..., help="Full-text search query"),
     as_json: bool = typer.Option(False, "--json"),
-    library: Optional[Path] = typer.Option(None, "--library", "-l"),
+    library: Path | None = typer.Option(None, "--library", "-l"),
 ) -> None:
     """Search books across titles, authors, tags, and descriptions."""
     svc = _service(library)
@@ -122,7 +122,7 @@ def search(
 def show(
     book_id: str = typer.Argument(...),
     as_json: bool = typer.Option(False, "--json"),
-    library: Optional[Path] = typer.Option(None, "--library", "-l"),
+    library: Path | None = typer.Option(None, "--library", "-l"),
 ) -> None:
     """Show detailed metadata for a book."""
     b = _service(library).get_book(book_id)
@@ -142,12 +142,12 @@ def show(
 @app.command()
 def edit(
     book_id: str = typer.Argument(...),
-    title: Optional[str] = typer.Option(None, "--title"),
-    author: Optional[list[str]] = typer.Option(None, "--author", "-a"),
-    tag: Optional[list[str]] = typer.Option(None, "--tag", "-t"),
-    status: Optional[ReadStatus] = typer.Option(None, "--status", "-s"),
-    rating: Optional[int] = typer.Option(None, "--rating", "-r", min=1, max=5),
-    library: Optional[Path] = typer.Option(None, "--library", "-l"),
+    title: str | None = typer.Option(None, "--title"),
+    author: list[str] | None = typer.Option(None, "--author", "-a"),
+    tag: list[str] | None = typer.Option(None, "--tag", "-t"),
+    status: ReadStatus | None = typer.Option(None, "--status", "-s"),
+    rating: int | None = typer.Option(None, "--rating", "-r", min=1, max=5),
+    library: Path | None = typer.Option(None, "--library", "-l"),
 ) -> None:
     """Update book metadata."""
     b = _service(library).update_book(
@@ -160,7 +160,7 @@ def edit(
 def rm(
     book_id: str = typer.Argument(...),
     delete_files: bool = typer.Option(False, "--delete-files", help="Also delete files from disk"),
-    library: Optional[Path] = typer.Option(None, "--library", "-l"),
+    library: Path | None = typer.Option(None, "--library", "-l"),
 ) -> None:
     """Remove a book from the library."""
     b = _service(library).delete_book(book_id, delete_files=delete_files)
@@ -168,7 +168,7 @@ def rm(
 
 
 @app.command()
-def check(library: Optional[Path] = typer.Option(None, "--library", "-l")) -> None:
+def check(library: Path | None = typer.Option(None, "--library", "-l")) -> None:
     """Verify database records match files and hashes on disk."""
     report = _service(library).check_integrity()
     console.print(f"Missing files:   {len(report['missing_files'])}")
@@ -181,9 +181,9 @@ def check(library: Optional[Path] = typer.Option(None, "--library", "-l")) -> No
 
 @app.command()
 def serve(
-    host: Optional[str] = typer.Option(None, "--host"),
-    port: Optional[int] = typer.Option(None, "--port"),
-    library: Optional[Path] = typer.Option(None, "--library", "-l"),
+    host: str | None = typer.Option(None, "--host"),
+    port: int | None = typer.Option(None, "--port"),
+    library: Path | None = typer.Option(None, "--library", "-l"),
 ) -> None:
     """Start the web interface and API server."""
     cfg = Config.load(library_override=library)

@@ -3,10 +3,10 @@ from __future__ import annotations
 import shutil
 import tempfile
 from pathlib import Path
-from lxml import etree
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
+from lxml import etree
 from pydantic import BaseModel
 
 from bookmgr.core import LibraryService

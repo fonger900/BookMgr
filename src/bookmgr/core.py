@@ -6,7 +6,7 @@ import re
 import shutil
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from PIL import Image
@@ -20,7 +20,7 @@ SUPPORTED_EXTS = {".epub", ".pdf"}
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _safe_filename(value: str, fallback: str = "Unknown", max_len: int = 80) -> str:
@@ -52,7 +52,7 @@ def _save_cover(cover_bytes: bytes, dest: Path) -> bool:
             dest.parent.mkdir(parents=True, exist_ok=True)
             img.save(dest, format="WEBP", quality=82)
         return True
-    except Exception:
+    except (OSError, ValueError):
         return False
 
 

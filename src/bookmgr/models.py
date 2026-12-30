@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
+
 from pydantic import BaseModel, Field
 
 
@@ -38,9 +39,8 @@ class Book(BaseModel):
     has_cover: bool = False
     created_at: datetime
     updated_at: datetime
-    read_status: ReadStatus = ReadStatus.UNREAD
     reading_progress: str | None = None
-    formats: list[BookFormat] = Field(default_factory=list)
+
 
 class ExtractedMetadata(BaseModel):
     title: str

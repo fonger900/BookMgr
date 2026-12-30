@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+
 from bookmgr.extractors.epub import extract_epub
 from bookmgr.extractors.pdf import extract_pdf
 from bookmgr.models import ExtractedMetadata

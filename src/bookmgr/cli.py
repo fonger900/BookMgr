@@ -10,6 +10,7 @@ from rich.console import Console
 from rich.progress import track
 from rich.table import Table
 
+from bookmgr import __version__
 from bookmgr.config import Config
 from bookmgr.core import SUPPORTED_EXTS, LibraryService
 from bookmgr.models import ReadStatus
@@ -17,6 +18,21 @@ from bookmgr.web.app import create_app
 
 app = typer.Typer(no_args_is_help=True, help="Local-first CLI ebook library manager.")
 console = Console()
+
+
+def _version_callback(value: bool) -> None:
+    if value:
+        typer.echo(f"bookmgr {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def main(
+    version: bool = typer.Option(
+        False, "--version", callback=_version_callback, is_eager=True, help="Show version and exit."
+    ),
+) -> None:
+    pass
 
 
 def _service(library: Path | None = None) -> LibraryService:

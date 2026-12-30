@@ -1,5 +1,7 @@
 # BookMgr
 
+[![CI](https://github.com/fonger900/BookMgr/actions/workflows/ci.yml/badge.svg)](https://github.com/fonger900/BookMgr/actions/workflows/ci.yml)
+
 A local-first CLI ebook library manager for **EPUB** and **PDF** files with an integrated **Web UI** and **in-browser reader**.
 
 ## Features

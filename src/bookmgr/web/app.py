@@ -3,8 +3,9 @@ from __future__ import annotations
 import shutil
 import tempfile
 from pathlib import Path
+from lxml import etree
 
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
@@ -382,6 +383,79 @@ def create_app(svc: LibraryService) -> FastAPI:
         finally:
             tmp_path.unlink(missing_ok=True)
 
+    @app.get("/opds/opensearch.xml")
+    def opds_opensearch(request: Request) -> Response:
+        base = str(request.base_url).rstrip("/")
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">'
+            "<ShortName>BookMgr</ShortName>"
+            "<Description>Search BookMgr Library</Description>"
+            f'<Url type="application/atom+xml;profile=opds-catalog;kind=acquisition" '
+            f'template="{base}/opds?q={{searchTerms}}"/>'
+            "</OpenSearchDescription>"
+        )
+        return Response(content=xml, media_type="application/opensearchdescription+xml")
+
+    @app.get("/opds")
+    def opds_catalog(request: Request, q: str | None = Query(None)) -> Response:
+        base = str(request.base_url).rstrip("/")
+        books = svc.search_books(q) if q else svc.list_books(limit=500)
+
+        atom_ns = "http://www.w3.org/2005/Atom"
+        feed = etree.Element(f"{{{atom_ns}}}feed", nsmap={None: atom_ns})
+        etree.SubElement(feed, "id").text = f"{base}/opds"
+        etree.SubElement(feed, "title").text = f"BookMgr: {q}" if q else "BookMgr Library"
+
+        etree.SubElement(
+            feed,
+            "link",
+            rel="self",
+            href=f"{base}/opds",
+            type="application/atom+xml;profile=opds-catalog;kind=acquisition",
+        )
+        etree.SubElement(
+            feed,
+            "link",
+            rel="search",
+            href=f"{base}/opds/opensearch.xml",
+            type="application/opensearchdescription+xml",
+        )
+
+        for b in books:
+            entry = etree.SubElement(feed, "entry")
+            etree.SubElement(entry, "id").text = f"urn:uuid:{b.id}"
+            etree.SubElement(entry, "title").text = b.title
+            etree.SubElement(entry, "updated").text = b.updated_at.isoformat()
+            for author_name in b.authors:
+                author_el = etree.SubElement(entry, "author")
+                etree.SubElement(author_el, "name").text = author_name
+            if b.description:
+                summary = etree.SubElement(entry, "summary", type="text")
+                summary.text = b.description
+            if b.has_cover:
+                etree.SubElement(
+                    entry,
+                    "link",
+                    rel="http://opds-spec.org/image/thumbnail",
+                    href=f"{base}/api/books/{b.id}/cover",
+                    type="image/webp",
+                )
+            for fmt in b.formats:
+                mime = "application/pdf" if fmt.format == "pdf" else "application/epub+zip"
+                etree.SubElement(
+                    entry,
+                    "link",
+                    rel="http://opds-spec.org/acquisition",
+                    href=f"{base}/api/books/{b.id}/download/{fmt.format}",
+                    type=mime,
+                )
+
+        xml_bytes = etree.tostring(feed, xml_declaration=True, encoding="utf-8")
+        return Response(
+            content=xml_bytes,
+            media_type="application/atom+xml;profile=opds-catalog;kind=acquisition;charset=utf-8",
+        )
     return app
 
 def create_default_app() -> FastAPI:

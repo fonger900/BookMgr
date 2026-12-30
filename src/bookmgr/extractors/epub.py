@@ -53,9 +53,17 @@ def extract_epub(path: Path) -> ExtractedMetadata:
         opf = etree.fromstring(zf.read(opf_path), parser=XML_PARSER)
 
         def dc_texts(tag: str) -> list[str]:
-            vals = [el.text.strip() for el in opf.findall(f".//{{{DC_NS}}}{tag}") if el.text and el.text.strip()]
+            vals = [
+                el.text.strip()
+                for el in opf.findall(f".//{{{DC_NS}}}{tag}")
+                if el.text and el.text.strip()
+            ]
             if not vals:
-                vals = [el.text.strip() for el in opf.findall(f".//{tag}") if el.text and el.text.strip()]
+                vals = [
+                    el.text.strip()
+                    for el in opf.findall(f".//{tag}")
+                    if el.text and el.text.strip()
+                ]
             return vals
 
         titles = dc_texts("title")

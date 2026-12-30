@@ -76,4 +76,7 @@ def test_import_search_edit_and_web(tmp_path: Path) -> None:
     assert client.get("/").status_code == 200
     assert len(client.get("/api/books").json()) == 2
     assert client.get(f"/api/books/{b1.id}/cover").status_code == 200
-    assert client.patch(f"/api/books/{b2.id}", json={"title": "Renamed EPUB"}).json()["title"] == "Renamed EPUB"
+    assert (
+        client.patch(f"/api/books/{b2.id}", json={"title": "Renamed EPUB"}).json()["title"]
+        == "Renamed EPUB"
+    )

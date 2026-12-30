@@ -139,7 +139,9 @@ class LibraryService:
                 "SELECT book_id FROM formats WHERE sha256 = ?", (file_hash,)
             ).fetchone()
             if existing_fmt:
-                row = conn.execute("SELECT * FROM books WHERE id = ?", (existing_fmt["book_id"],)).fetchone()
+                row = conn.execute(
+                    "SELECT * FROM books WHERE id = ?", (existing_fmt["book_id"],)
+                ).fetchone()
                 return self._hydrate_book(conn, row), False
 
             meta = extract_metadata(src_path)
@@ -148,16 +150,22 @@ class LibraryService:
             if book_id:
                 book = self.get_book(book_id)
                 target_book_id = book.id
-                author_folder = _safe_filename(book.authors[0] if book.authors else "Unknown Author")
+                author_folder = _safe_filename(
+                    book.authors[0] if book.authors else "Unknown Author"
+                )
                 title_folder = f"{_safe_filename(book.title)} [{target_book_id[:8]}]"
                 created_new = False
             else:
                 target_book_id = str(uuid.uuid4())
-                author_folder = _safe_filename(meta.authors[0] if meta.authors else "Unknown Author")
+                author_folder = _safe_filename(
+                    meta.authors[0] if meta.authors else "Unknown Author"
+                )
                 title_folder = f"{_safe_filename(meta.title)} [{target_book_id[:8]}]"
                 has_cover = False
                 if meta.cover_bytes:
-                    has_cover = _save_cover(meta.cover_bytes, self.config.covers_dir / f"{target_book_id}.webp")
+                    has_cover = _save_cover(
+                        meta.cover_bytes, self.config.covers_dir / f"{target_book_id}.webp"
+                    )
 
                 conn.execute(
                     """
@@ -183,8 +191,13 @@ class LibraryService:
                 )
                 for author in meta.authors or ["Unknown Author"]:
                     conn.execute("INSERT OR IGNORE INTO authors (name) VALUES (?)", (author,))
-                    aid = conn.execute("SELECT id FROM authors WHERE name = ?", (author,)).fetchone()["id"]
-                    conn.execute("INSERT OR IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)", (target_book_id, aid))
+                    aid = conn.execute(
+                        "SELECT id FROM authors WHERE name = ?", (author,)
+                    ).fetchone()["id"]
+                    conn.execute(
+                        "INSERT OR IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)",
+                        (target_book_id, aid),
+                    )
 
                 all_tags = set(meta.tags) | set(extra_tags or [])
                 for tag in all_tags:
@@ -193,7 +206,10 @@ class LibraryService:
                         continue
                     conn.execute("INSERT OR IGNORE INTO tags (name) VALUES (?)", (t,))
                     tid = conn.execute("SELECT id FROM tags WHERE name = ?", (t,)).fetchone()["id"]
-                    conn.execute("INSERT OR IGNORE INTO book_tags (book_id, tag_id) VALUES (?, ?)", (target_book_id, tid))
+                    conn.execute(
+                        "INSERT OR IGNORE INTO book_tags (book_id, tag_id) VALUES (?, ?)",
+                        (target_book_id, tid),
+                    )
 
                 created_new = True
 
@@ -214,7 +230,16 @@ class LibraryService:
                 INSERT INTO formats (id, book_id, format, file_path, file_size, sha256, page_count, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (str(uuid.uuid4()), target_book_id, fmt_name, rel_path, file_size, file_hash, meta.page_count, now),
+                (
+                    str(uuid.uuid4()),
+                    target_book_id,
+                    fmt_name,
+                    rel_path,
+                    file_size,
+                    file_hash,
+                    meta.page_count,
+                    now,
+                ),
             )
             db.sync_fts(conn, target_book_id)
             row = conn.execute("SELECT * FROM books WHERE id = ?", (target_book_id,)).fetchone()
@@ -247,13 +272,19 @@ class LibraryService:
         params: list[object] = []
 
         if author:
-            clauses.append("EXISTS (SELECT 1 FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = b.id AND LOWER(a.name) LIKE ?)")
+            clauses.append(
+                "EXISTS (SELECT 1 FROM book_authors ba JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = b.id AND LOWER(a.name) LIKE ?)"
+            )
             params.append(f"%{author.lower()}%")
         if tag:
-            clauses.append("EXISTS (SELECT 1 FROM book_tags bt JOIN tags t ON t.id = bt.tag_id WHERE bt.book_id = b.id AND LOWER(t.name) = ?)")
+            clauses.append(
+                "EXISTS (SELECT 1 FROM book_tags bt JOIN tags t ON t.id = bt.tag_id WHERE bt.book_id = b.id AND LOWER(t.name) = ?)"
+            )
             params.append(tag.lower())
         if fmt:
-            clauses.append("EXISTS (SELECT 1 FROM formats f WHERE f.book_id = b.id AND f.format = ?)")
+            clauses.append(
+                "EXISTS (SELECT 1 FROM formats f WHERE f.book_id = b.id AND f.format = ?)"
+            )
             params.append(fmt.lower())
         if status:
             clauses.append("b.read_status = ?")
@@ -286,64 +317,81 @@ class LibraryService:
                 (fts_query, limit),
             ).fetchall()
             return [self._hydrate_book(conn, r) for r in rows]
+
     def update_book(
-         self,
-         id_or_prefix: str,
-         title: str | None = None,
-         authors: list[str] | None = None,
-         tags: list[str] | None = None,
-         description: str | None = None,
-         status: ReadStatus | None = None,
-         rating: int | None = None,
-     ) -> Book:
-         book = self.get_book(id_or_prefix)
-         with db.get_conn(self.config.db_path) as conn:
-             if title is not None:
-                 conn.execute(
-                     "UPDATE books SET title = ?, sort_title = ?, updated_at = ? WHERE id = ?",
-                     (title, _sort_title(title), _now_iso(), book.id),
-                 )
-             if description is not None:
-                 conn.execute(
-                     "UPDATE books SET description = ?, updated_at = ? WHERE id = ?",
-                     (description, _now_iso(), book.id),
-                 )
-             if status is not None:
-                 conn.execute("UPDATE books SET read_status = ?, updated_at = ? WHERE id = ?", (status.value, _now_iso(), book.id))
-             if rating is not None:
-                 conn.execute("UPDATE books SET rating = ?, updated_at = ? WHERE id = ?", (rating, _now_iso(), book.id))
-             if authors is not None:
-                 conn.execute("DELETE FROM book_authors WHERE book_id = ?", (book.id,))
-                 for author in authors:
-                     a = author.strip()
-                     if not a:
-                         continue
-                     conn.execute("INSERT OR IGNORE INTO authors (name) VALUES (?)", (a,))
-                     aid = conn.execute("SELECT id FROM authors WHERE name = ?", (a,)).fetchone()["id"]
-                     conn.execute("INSERT OR IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)", (book.id, aid))
-             if tags is not None:
-                 conn.execute("DELETE FROM book_tags WHERE book_id = ?", (book.id,))
-                 for tag in tags:
-                     t = tag.strip()
-                     if not t:
-                         continue
-                     conn.execute("INSERT OR IGNORE INTO tags (name) VALUES (?)", (t,))
-                     tid = conn.execute("SELECT id FROM tags WHERE name = ?", (t,)).fetchone()["id"]
-                     conn.execute("INSERT OR IGNORE INTO book_tags (book_id, tag_id) VALUES (?, ?)", (book.id, tid))
-             db.sync_fts(conn, book.id)
-             row = conn.execute("SELECT * FROM books WHERE id = ?", (book.id,)).fetchone()
-             return self._hydrate_book(conn, row)
+        self,
+        id_or_prefix: str,
+        title: str | None = None,
+        authors: list[str] | None = None,
+        tags: list[str] | None = None,
+        description: str | None = None,
+        status: ReadStatus | None = None,
+        rating: int | None = None,
+    ) -> Book:
+        book = self.get_book(id_or_prefix)
+        with db.get_conn(self.config.db_path) as conn:
+            if title is not None:
+                conn.execute(
+                    "UPDATE books SET title = ?, sort_title = ?, updated_at = ? WHERE id = ?",
+                    (title, _sort_title(title), _now_iso(), book.id),
+                )
+            if description is not None:
+                conn.execute(
+                    "UPDATE books SET description = ?, updated_at = ? WHERE id = ?",
+                    (description, _now_iso(), book.id),
+                )
+            if status is not None:
+                conn.execute(
+                    "UPDATE books SET read_status = ?, updated_at = ? WHERE id = ?",
+                    (status.value, _now_iso(), book.id),
+                )
+            if rating is not None:
+                conn.execute(
+                    "UPDATE books SET rating = ?, updated_at = ? WHERE id = ?",
+                    (rating, _now_iso(), book.id),
+                )
+            if authors is not None:
+                conn.execute("DELETE FROM book_authors WHERE book_id = ?", (book.id,))
+                for author in authors:
+                    a = author.strip()
+                    if not a:
+                        continue
+                    conn.execute("INSERT OR IGNORE INTO authors (name) VALUES (?)", (a,))
+                    aid = conn.execute("SELECT id FROM authors WHERE name = ?", (a,)).fetchone()[
+                        "id"
+                    ]
+                    conn.execute(
+                        "INSERT OR IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)",
+                        (book.id, aid),
+                    )
+            if tags is not None:
+                conn.execute("DELETE FROM book_tags WHERE book_id = ?", (book.id,))
+                for tag in tags:
+                    t = tag.strip()
+                    if not t:
+                        continue
+                    conn.execute("INSERT OR IGNORE INTO tags (name) VALUES (?)", (t,))
+                    tid = conn.execute("SELECT id FROM tags WHERE name = ?", (t,)).fetchone()["id"]
+                    conn.execute(
+                        "INSERT OR IGNORE INTO book_tags (book_id, tag_id) VALUES (?, ?)",
+                        (book.id, tid),
+                    )
+            db.sync_fts(conn, book.id)
+            row = conn.execute("SELECT * FROM books WHERE id = ?", (book.id,)).fetchone()
+            return self._hydrate_book(conn, row)
 
     def save_progress(self, id_or_prefix: str, progress: str) -> Book:
-         book = self.get_book(id_or_prefix)
-         new_status = ReadStatus.READING if book.read_status == ReadStatus.UNREAD else book.read_status
-         with db.get_conn(self.config.db_path) as conn:
-             conn.execute(
-                 "UPDATE books SET reading_progress = ?, read_status = ?, updated_at = ? WHERE id = ?",
-                 (progress, new_status.value, _now_iso(), book.id),
-             )
-             row = conn.execute("SELECT * FROM books WHERE id = ?", (book.id,)).fetchone()
-             return self._hydrate_book(conn, row)
+        book = self.get_book(id_or_prefix)
+        new_status = (
+            ReadStatus.READING if book.read_status == ReadStatus.UNREAD else book.read_status
+        )
+        with db.get_conn(self.config.db_path) as conn:
+            conn.execute(
+                "UPDATE books SET reading_progress = ?, read_status = ?, updated_at = ? WHERE id = ?",
+                (progress, new_status.value, _now_iso(), book.id),
+            )
+            row = conn.execute("SELECT * FROM books WHERE id = ?", (book.id,)).fetchone()
+            return self._hydrate_book(conn, row)
 
     def delete_book(self, id_or_prefix: str, delete_files: bool = False) -> Book:
         book = self.get_book(id_or_prefix)

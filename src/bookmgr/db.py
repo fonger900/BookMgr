@@ -97,9 +97,7 @@ def get_conn(db_path: Path) -> Iterator[sqlite3.Connection]:
 
 
 def sync_fts(conn: sqlite3.Connection, book_id: str) -> None:
-    row = conn.execute(
-        "SELECT title, description FROM books WHERE id = ?", (book_id,)
-    ).fetchone()
+    row = conn.execute("SELECT title, description FROM books WHERE id = ?", (book_id,)).fetchone()
     conn.execute("DELETE FROM books_fts WHERE book_id = ?", (book_id,))
     if not row:
         return

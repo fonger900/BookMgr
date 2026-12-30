@@ -360,7 +360,11 @@ def create_app(svc: LibraryService) -> FastAPI:
                 file_path = svc.config.library_path / f.file_path
                 if file_path.exists():
                     media = "application/pdf" if f.format == "pdf" else "application/epub+zip"
-                    headers = {"Content-Disposition": f'inline; filename="{book.title}.{f.format}"'} if inline else None
+                    headers = (
+                        {"Content-Disposition": f'inline; filename="{book.title}.{f.format}"'}
+                        if inline
+                        else None
+                    )
                     return FileResponse(
                         file_path,
                         media_type=media,
@@ -456,7 +460,9 @@ def create_app(svc: LibraryService) -> FastAPI:
             content=xml_bytes,
             media_type="application/atom+xml;profile=opds-catalog;kind=acquisition;charset=utf-8",
         )
+
     return app
+
 
 def create_default_app() -> FastAPI:
     from bookmgr.config import Config

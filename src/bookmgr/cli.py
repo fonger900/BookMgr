@@ -44,7 +44,9 @@ def add(
     files: list[Path] = []
     for p in paths:
         if p.is_dir():
-            files.extend(f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in SUPPORTED_EXTS)
+            files.extend(
+                f for f in p.rglob("*") if f.is_file() and f.suffix.lower() in SUPPORTED_EXTS
+            )
         elif p.is_file():
             files.append(p)
         else:
@@ -62,7 +64,9 @@ def add(
             errors += 1
             console.print(f"[red]Failed {f.name}:[/red] {e}")
 
-    console.print(f"Done: [green]{added} added[/green], [yellow]{dupes} duplicates[/yellow], [red]{errors} errors[/red]")
+    console.print(
+        f"Done: [green]{added} added[/green], [yellow]{dupes} duplicates[/yellow], [red]{errors} errors[/red]"
+    )
 
 
 @app.command("list")
@@ -115,7 +119,9 @@ def search(
         return
     for b in books:
         fmts = "/".join(f.format.upper() for f in b.formats)
-        console.print(f"[cyan]{b.id[:8]}[/cyan] [bold]{b.title}[/bold] — {', '.join(b.authors)} [{fmts}]")
+        console.print(
+            f"[cyan]{b.id[:8]}[/cyan] [bold]{b.title}[/bold] — {', '.join(b.authors)} [{fmts}]"
+        )
 
 
 @app.command()
